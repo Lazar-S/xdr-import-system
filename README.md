@@ -13,8 +13,8 @@ The importer is based on the provided vendor documentation for the generic XDR t
 
 ## Features
 
-- Import CRCE CDR pipe-delimited TXT files
-- Import CRCE CONF pipe-delimited TXT files
+- Import CRCE CDR pipe-delimited TXT or comma-separated CSV files
+- Import CRCE CONF pipe-delimited TXT or comma-separated CSV files
 - Parse and validate records using explicit field maps
 - Store valid records in dedicated database tables
 - Store invalid rows separately as import failures
@@ -488,73 +488,6 @@ The tests cover:
 
 ---
 
-## Design Decisions
-
-### Why use import batches?
-
-Import batches provide file-level traceability.
-
-They answer:
-
-- which file was imported
-- when it started
-- when it finished
-- how many rows were processed
-- how many rows succeeded
-- how many rows failed
-- whether the import completed or failed
-
----
-
-### Why store raw records?
-
-Each valid parsed row stores the original raw record.
-
-This allows the parsed database values to be compared directly against the source line during debugging, auditing, or review.
-
----
-
-### Why store failed rows separately?
-
-Rows that cannot be parsed are not valid CDR or CONF records.
-
-Instead of forcing them into the parsed record tables, they are stored in `import_failures` with their physical line number, raw text, and error message.
-
-This keeps parsed data clean while preserving failed data for review.
-
----
-
-### Why use queued jobs for the UI?
-
-Large telecom files can take time to process.
-
-Running imports directly in a browser request risks request timeouts and poor user experience.
-
-The UI therefore creates an import batch and dispatches a queue job. The user can view the batch page while the job processes in the background.
-
----
-
-### Why keep command-line imports?
-
-Command-line imports are useful for:
-
-- local testing
-- scheduled imports
-- server-side/manual imports
-- debugging without browser upload concerns
-
-Both CLI and UI imports use the same import service layer.
-
----
-
-### Why generate PDF reports instead of full dumps?
-
-PDF is best suited for readable summaries and audit documents.
-
-The generated PDF report summarizes the import batch and previews the data. For full large-scale exports, CSV or XLSX would be more appropriate.
-
----
-
 ## Main Project Structure
 
 ```txt
@@ -595,37 +528,3 @@ resources/
       show.blade.php
       pdf-report.blade.php
 ```
-
----
-
-## Final Smoke Test Checklist
-
-From a clean database:
-
-```bash
-php artisan migrate:fresh
-php artisan test
-```
-
-Then start the app:
-
-```bash
-php artisan serve
-```
-
-In another terminal:
-
-```bash
-php artisan queue:work
-```
-
-Then verify:
-
-- CDR file can be uploaded through the UI
-- CONF file can be uploaded through the UI
-- duplicate uploads redirect to the existing batch
-- failed rows appear in the import failure table
-- PDF report can be generated for a CDR batch
-- PDF report can be generated for a CONF batch
-- command-line CDR import works
-- command-line CONF import works
